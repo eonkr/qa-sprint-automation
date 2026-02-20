@@ -1,0 +1,50 @@
+-- ============================================================
+--  QA FOCUS DASHBOARD — Saved Filter (JQL)
+--  Save this in Jira: Filters > Create filter > paste JQL
+-- ============================================================
+
+-- MAIN FILTER: All sprint items currently in QA lifecycle
+project = "YOUR_PROJECT_KEY"
+AND sprint in openSprints()
+AND (
+  labels in ("RQA") OR labels ~ "RQA_"
+  OR labels in ("SQA") OR labels ~ "SQA_"
+  OR labels in ("QAR") OR labels ~ "QAR_"
+  OR labels in ("EQA") OR labels ~ "EQA_"
+  OR statusCategory in ("In Progress", "To Do", "Done")
+)
+ORDER BY priority DESC, updated DESC
+
+-- ============================================================
+-- QUICK FILTER VARIANTS (save each as its own filter or board quick filter)
+-- ============================================================
+
+-- Filter: Items READY FOR QA (handed over, waiting to start)
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "RQA_" AND NOT labels ~ "SQA_"
+
+-- Filter: Items QA IN PROGRESS
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "SQA_" AND NOT labels ~ "QAR_"
+
+-- Filter: Items AWAITING QA REVIEW
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "QAR_" AND NOT labels ~ "QAC_"
+
+-- Filter: Items QA CLOSED THIS SPRINT
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "QAC_"
+
+-- Filter: Items with EDD set but NOT YET in QA  (Dev work in progress)
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "EDD_" AND NOT labels ~ "RQA_"
+
+-- Filter: Items OVERDUE — EQA date has passed but QAC not set
+-- (Requires Scriptrunner or manual review; JQL cannot parse label date values natively)
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "EQA_" AND NOT labels ~ "QAC_"
+
+-- Filter: Items BLOCKED during QA testing
+project = "YOUR_PROJECT_KEY" AND sprint in openSprints() AND labels ~ "QA_BLOCKED_"
+
+-- ============================================================
+-- BOARD CONFIGURATION NOTES
+-- ============================================================
+-- 1. Go to Board Settings > Quick Filters > add each variant above
+-- 2. Columns recommended: To Do | Dev In Progress | Ready for QA | In QA | QA Review | Done
+-- 3. Swimlanes: by Epic or by Assignee (QA owner)
+-- 4. Card layout: show fields — Story Points, Labels, EDD label

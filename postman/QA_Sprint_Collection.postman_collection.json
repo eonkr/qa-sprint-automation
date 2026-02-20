@@ -1,0 +1,693 @@
+{
+    "info": {
+        "name": "QA Sprint Automation",
+        "description": "Complete Jira + Xray + Slack QA sprint automation collection.\nRequires QA_Sprint_Env environment variables to be set.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [],
+    "item": [
+        {
+            "name": "🔧 Setup",
+            "item": [
+                {
+                    "name": "01 – Get Active Sprint",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "// Set TODAY variable",
+                                    "const now = new Date();",
+                                    "const pad = n => String(n).padStart(2,'0');",
+                                    "pm.environment.set('TODAY', `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}`);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "const sprint = body.values && body.values.find(s => s.state === 'active');",
+                                    "if (sprint) {",
+                                    "  pm.environment.set('SPRINT_ID', sprint.id);",
+                                    "  pm.environment.set('SPRINT_NAME', sprint.name);",
+                                    "  pm.environment.set('SPRINT_END_DATE', sprint.endDate);",
+                                    "  console.log('Active sprint:', sprint.name, '| ID:', sprint.id);",
+                                    "} else {",
+                                    "  console.warn('No active sprint found');",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "url": "{{JIRA_BASE_URL}}/rest/agile/1.0/board/{{JIRA_BOARD_ID}}/sprint?state=active",
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "02 – Xray Authenticate",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Xray auth 200', () => pm.response.to.have.status(200));",
+                                    "const token = pm.response.text().replace(/\"/g,'');",
+                                    "pm.environment.set('XRAY_TOKEN', token);",
+                                    "console.log('Xray token stored');"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "url": "{{XRAY_BASE_URL}}/authenticate",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"client_id\": \"{{XRAY_CLIENT_ID}}\",\n  \"client_secret\": \"{{XRAY_CLIENT_SECRET}}\"\n}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "📋 Sprint Items",
+            "item": [
+                {
+                    "name": "03 – Get Sprint Issues",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "const issues = body.issues || [];",
+                                    "",
+                                    "// Build sprint summary",
+                                    "let totalSP = 0, doneSP = 0, doneCount = 0;",
+                                    "const eddDates = [];",
+                                    "const snapshot = [];",
+                                    "",
+                                    "issues.forEach(issue => {",
+                                    "  const sp = issue.fields.story_points || issue.fields.customfield_10016 || 0;",
+                                    "  const status = issue.fields.status.name;",
+                                    "  const labels = issue.fields.labels || [];",
+                                    "  totalSP += sp;",
+                                    "  if (status === 'Done') { doneSP += sp; doneCount++; }",
+                                    "  const edd = labels.find(l => l.startsWith('EDD_'));",
+                                    "  if (edd) eddDates.push({ key: issue.key, edd });",
+                                    "  snapshot.push({",
+                                    "    key: issue.key,",
+                                    "    summary: issue.fields.summary,",
+                                    "    status,",
+                                    "    sp,",
+                                    "    labels,",
+                                    "    assignee: issue.fields.assignee?.displayName || 'Unassigned'",
+                                    "  });",
+                                    "});",
+                                    "",
+                                    "pm.environment.set('SPRINT_TOTAL_SP', totalSP);",
+                                    "pm.environment.set('SPRINT_DONE_SP', doneSP);",
+                                    "pm.environment.set('SPRINT_TOTAL_ITEMS', issues.length);",
+                                    "pm.environment.set('SPRINT_DONE_ITEMS', doneCount);",
+                                    "pm.environment.set('SPRINT_SNAPSHOT', JSON.stringify(snapshot));",
+                                    "pm.environment.set('EDD_DATES', JSON.stringify(eddDates));",
+                                    "console.log(`Sprint: ${issues.length} items | ${totalSP} SP | ${doneSP} done`);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{JIRA_BASE_URL}}/rest/agile/1.0/sprint/{{SPRINT_ID}}/issue?maxResults=100&fields=summary,status,labels,assignee,story_points,customfield_10016,issuetype",
+                            "host": [
+                                "{{JIRA_BASE_URL}}"
+                            ],
+                            "path": [
+                                "rest",
+                                "agile",
+                                "1.0",
+                                "sprint",
+                                "{{SPRINT_ID}}",
+                                "issue"
+                            ],
+                            "query": [
+                                {
+                                    "key": "maxResults",
+                                    "value": "100"
+                                },
+                                {
+                                    "key": "fields",
+                                    "value": "summary,status,labels,assignee,story_points,customfield_10016,issuetype"
+                                }
+                            ]
+                        },
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "🏷️ Labels",
+            "item": [
+                {
+                    "name": "04 – Add Label to Issue",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Label updated (204)', () => pm.response.to.have.status(204));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{JIRA_BASE_URL}}/rest/api/3/issue/{{ISSUE_KEY}}",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"update\": {\n    \"labels\": [{ \"add\": \"{{LABEL_TO_ADD}}\" }]\n  }\n}"
+                        },
+                        "description": "Set ISSUE_KEY and LABEL_TO_ADD as collection variables or in pre-request script before calling."
+                    }
+                },
+                {
+                    "name": "05 – Get Issue Labels",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{JIRA_BASE_URL}}/rest/api/3/issue/{{ISSUE_KEY}}?fields=labels,status,summary",
+                            "host": [
+                                "{{JIRA_BASE_URL}}"
+                            ],
+                            "path": [
+                                "rest",
+                                "api",
+                                "3",
+                                "issue",
+                                "{{ISSUE_KEY}}"
+                            ],
+                            "query": [
+                                {
+                                    "key": "fields",
+                                    "value": "labels,status,summary"
+                                }
+                            ]
+                        },
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "06 – Compute & Set EQA Label (RQA+2)",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "// Read issue labels from env (set by '05 – Get Issue Labels' test script)",
+                                    "const labels = JSON.parse(pm.environment.get('CURRENT_ISSUE_LABELS') || '[]');",
+                                    "const rqaLabel = labels.find(l => l.startsWith('RQA_'));",
+                                    "if (!rqaLabel) { throw new Error('No RQA_ label found on issue'); }",
+                                    "",
+                                    "// Parse RQA date: RQA_YYYYMMDD",
+                                    "const dateStr = rqaLabel.replace('RQA_','');",
+                                    "const yr = parseInt(dateStr.substring(0,4));",
+                                    "const mo = parseInt(dateStr.substring(4,6)) - 1;",
+                                    "const dy = parseInt(dateStr.substring(6,8));",
+                                    "const rqaDate = new Date(yr, mo, dy);",
+                                    "rqaDate.setDate(rqaDate.getDate() + 2);",
+                                    "",
+                                    "const pad = n => String(n).padStart(2,'0');",
+                                    "const eqaStr = `EQA_${rqaDate.getFullYear()}${pad(rqaDate.getMonth()+1)}${pad(rqaDate.getDate())}`;",
+                                    "pm.environment.set('EQA_LABEL', eqaStr);",
+                                    "pm.environment.set('LABEL_TO_ADD', eqaStr);",
+                                    "console.log('EQA label computed:', eqaStr);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('EQA label set (204)', () => pm.response.to.have.status(204));",
+                                    "console.log('EQA label written:', pm.environment.get('EQA_LABEL'));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{JIRA_BASE_URL}}/rest/api/3/issue/{{ISSUE_KEY}}",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"update\": {\n    \"labels\": [{ \"add\": \"{{EQA_LABEL}}\" }]\n  }\n}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "💬 Comments",
+            "item": [
+                {
+                    "name": "07 – Post Comment on Issue",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Comment posted (201)', () => pm.response.to.have.status(201));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "url": "{{JIRA_BASE_URL}}/rest/api/3/issue/{{ISSUE_KEY}}/comment",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"body\": {\n    \"type\": \"doc\",\n    \"version\": 1,\n    \"content\": [\n      {\n        \"type\": \"paragraph\",\n        \"content\": [\n          { \"type\": \"text\", \"text\": \"{{COMMENT_TEXT}}\" }\n        ]\n      }\n    ]\n  }\n}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "📣 Slack",
+            "item": [
+                {
+                    "name": "08 – Post Daily Sprint Status",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "const totalItems = pm.environment.get('SPRINT_TOTAL_ITEMS') || 0;",
+                                    "const doneItems  = pm.environment.get('SPRINT_DONE_ITEMS') || 0;",
+                                    "const totalSP    = pm.environment.get('SPRINT_TOTAL_SP') || 0;",
+                                    "const doneSP     = pm.environment.get('SPRINT_DONE_SP') || 0;",
+                                    "const sprintName = pm.environment.get('SPRINT_NAME') || 'Current Sprint';",
+                                    "const endDate    = pm.environment.get('SPRINT_END_DATE') || '';",
+                                    "const eddDates   = JSON.parse(pm.environment.get('EDD_DATES') || '[]');",
+                                    "",
+                                    "// Days left",
+                                    "let daysLeft = '?';",
+                                    "if (endDate) {",
+                                    "  const diff = new Date(endDate) - new Date();",
+                                    "  daysLeft = Math.max(0, Math.ceil(diff / 86400000));",
+                                    "}",
+                                    "",
+                                    "const velocity = totalSP > 0 ? Math.round((doneSP/totalSP)*100) : 0;",
+                                    "const remainItems = totalItems - doneItems;",
+                                    "const remainSP    = totalSP - doneSP;",
+                                    "",
+                                    "// Format EDDs",
+                                    "const eddList = eddDates.length",
+                                    "  ? eddDates.map(e => `${e.key}: ${e.edd.replace('EDD_','')}`).join(' | ')",
+                                    "  : 'None set';",
+                                    "",
+                                    "const today = pm.environment.get('TODAY') || new Date().toISOString().slice(0,10);",
+                                    "",
+                                    "const message = {",
+                                    "  blocks: [",
+                                    "    { type:'header', text:{ type:'plain_text', text:`📊 Sprint Status — ${today}`, emoji:true }},",
+                                    "    { type:'section', fields:[",
+                                    "      { type:'mrkdwn', text:`*Sprint:*\\n${sprintName}` },",
+                                    "      { type:'mrkdwn', text:`*Days Left:*\\n⏳ ${daysLeft}` }",
+                                    "    ]},",
+                                    "    { type:'section', fields:[",
+                                    "      { type:'mrkdwn', text:`*Total Items:*\\n📦 ${totalItems}` },",
+                                    "      { type:'mrkdwn', text:`*Remaining:*\\n🔲 ${remainItems} items` }",
+                                    "    ]},",
+                                    "    { type:'section', fields:[",
+                                    "      { type:'mrkdwn', text:`*Story Points:*\\n✅ ${doneSP} / ${totalSP} SP done` },",
+                                    "      { type:'mrkdwn', text:`*Velocity:*\\n⚡ ${velocity}%` }",
+                                    "    ]},",
+                                    "    { type:'section', text:{ type:'mrkdwn', text:`*SP Remaining:* ${remainSP}  |  *EDD Dates:* ${eddList}` }},",
+                                    "    { type:'divider' }",
+                                    "  ]",
+                                    "};",
+                                    "pm.environment.set('SLACK_PAYLOAD', JSON.stringify(message));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Slack message sent (200)', () => pm.response.to.have.status(200));",
+                                    "pm.test('Slack response ok', () => pm.expect(pm.response.text()).to.include('ok'));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "url": "{{SLACK_WEBHOOK_URL}}",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{{SLACK_PAYLOAD}}"
+                        }
+                    }
+                },
+                {
+                    "name": "09 – Post Item QA Summary to Slack",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "// Set ISSUE_KEY before running, e.g. 'PROJ-42'",
+                                    "// Labels read from CURRENT_ISSUE_LABELS env var (set by request 05)",
+                                    "const labels  = JSON.parse(pm.environment.get('CURRENT_ISSUE_LABELS') || '[]');",
+                                    "const summary  = pm.environment.get('CURRENT_ISSUE_SUMMARY') || '(no summary)';",
+                                    "const issueKey = pm.environment.get('ISSUE_KEY') || '?';",
+                                    "const status   = pm.environment.get('CURRENT_ISSUE_STATUS') || '?';",
+                                    "const sp       = pm.environment.get('CURRENT_ISSUE_SP') || '?';",
+                                    "",
+                                    "const getLabel = prefix => {",
+                                    "  const l = labels.find(x => x.startsWith(prefix));",
+                                    "  if (!l) return '—';",
+                                    "  const d = l.replace(prefix,'');",
+                                    "  return `${d.substring(0,4)}-${d.substring(4,6)}-${d.substring(6,8)}`;",
+                                    "};",
+                                    "",
+                                    "const msg = {",
+                                    "  blocks:[",
+                                    "    { type:'header', text:{ type:'plain_text', text:`🎫 [${issueKey}] ${summary}`, emoji:true }},",
+                                    "    { type:'section', fields:[",
+                                    "      { type:'mrkdwn', text:`*EDD:*  ${getLabel('EDD_')}` },",
+                                    "      { type:'mrkdwn', text:`*Status:* ${status}  |  SP: ${sp}` }",
+                                    "    ]},",
+                                    "    { type:'section', fields:[",
+                                    "      { type:'mrkdwn', text:`*RQA:* ${getLabel('RQA_')}` },",
+                                    "      { type:'mrkdwn', text:`*EQA:* ${getLabel('EQA_')}` }",
+                                    "    ]},",
+                                    "    { type:'section', fields:[",
+                                    "      { type:'mrkdwn', text:`*SQA:* ${getLabel('SQA_')}` },",
+                                    "      { type:'mrkdwn', text:`*QAR:* ${getLabel('QAR_')}` }",
+                                    "    ]},",
+                                    "    { type:'section', text:{ type:'mrkdwn', text:`*QAC (Closure):* ${getLabel('QAC_')}` }},",
+                                    "    { type:'divider' }",
+                                    "  ]",
+                                    "};",
+                                    "pm.environment.set('SLACK_PAYLOAD', JSON.stringify(msg));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Item summary sent (200)', () => pm.response.to.have.status(200));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "url": "{{SLACK_WEBHOOK_URL}}",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{{SLACK_PAYLOAD}}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "🧪 Xray",
+            "item": [
+                {
+                    "name": "10 – Import NUnit Results to Xray",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Xray import 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "pm.environment.set('XRAY_EXEC_KEY', body.key || '');",
+                                    "console.log('Xray execution key:', body.key);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "url": "{{XRAY_BASE_URL}}/import/execution/nunit",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{XRAY_TOKEN}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": "{{NUNIT_XML_PATH}}",
+                                    "description": "Path to NUnit XML results file"
+                                },
+                                {
+                                    "key": "testExecKey",
+                                    "value": "{{XRAY_TEST_EXEC_KEY}}",
+                                    "type": "text",
+                                    "description": "Existing Xray Test Execution issue key"
+                                }
+                            ]
+                        },
+                        "description": "Set NUNIT_XML_PATH to the NUnit results file path and XRAY_TEST_EXEC_KEY to your Test Execution issue key."
+                    }
+                },
+                {
+                    "name": "11 – Get Test Execution Status",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Get exec 200', () => pm.response.to.have.status(200));",
+                                    "const tests = pm.response.json();",
+                                    "const allPass = tests.every(t => t.status === 'PASSED');",
+                                    "const anyFail = tests.some(t => t.status === 'FAILED');",
+                                    "pm.environment.set('XRAY_ALL_PASS', allPass);",
+                                    "pm.environment.set('XRAY_ANY_FAIL', anyFail);",
+                                    "console.log(`Tests: ${tests.length} | All pass: ${allPass} | Any fail: ${anyFail}`);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "url": "{{XRAY_BASE_URL}}/testexec/{{XRAY_EXEC_KEY}}/test",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{XRAY_TOKEN}}"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "12 – Update Jira Label After Xray Results",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "const allPass = pm.environment.get('XRAY_ALL_PASS') === 'true';",
+                                    "const anyFail = pm.environment.get('XRAY_ANY_FAIL') === 'true';",
+                                    "const today   = pm.environment.get('TODAY');",
+                                    "",
+                                    "if (allPass) {",
+                                    "  pm.environment.set('LABEL_TO_ADD', `QAR_${today}`);",
+                                    "} else if (anyFail) {",
+                                    "  pm.environment.set('LABEL_TO_ADD', `QA_BLOCKED_${today}`);",
+                                    "} else {",
+                                    "  pm.environment.set('LABEL_TO_ADD', `QA_TODO_${today}`);",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Label from Xray result updated (204)', () => pm.response.to.have.status(204));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{JIRA_BASE_URL}}/rest/api/3/issue/{{ISSUE_KEY}}",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "basic",
+                            "basic": [
+                                {
+                                    "key": "username",
+                                    "value": "{{JIRA_EMAIL}}"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "{{JIRA_API_TOKEN}}"
+                                }
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"update\": {\n    \"labels\": [{ \"add\": \"{{LABEL_TO_ADD}}\" }]\n  }\n}"
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

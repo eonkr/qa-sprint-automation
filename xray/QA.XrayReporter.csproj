@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>QA.Xray</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>QA.XrayReporter</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- NUnit result file is written here -->
+    <NUnitResultPath>TestResults/results_{timestamp}.xml</NUnitResultPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- NUnit testing framework -->
+    <PackageReference Include="NUnit"                           Version="4.*" />
+    <PackageReference Include="NUnit3TestAdapter"               Version="4.*" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk"          Version="17.*" />
+    <!-- For JSON serialisation (System.Text.Json is built-in from net6+) -->
+    <!-- Optional: Newtonsoft if you prefer it -->
+    <!-- <PackageReference Include="Newtonsoft.Json" Version="13.*" /> -->
+  </ItemGroup>
+
+  <!-- Copy test results to output directory -->
+  <ItemGroup>
+    <None Update="TestResults\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

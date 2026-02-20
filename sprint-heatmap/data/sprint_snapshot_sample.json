@@ -1,0 +1,141 @@
+{
+    "sprint": {
+        "id": 42,
+        "name": "Sprint 7 — Feb 10–21 2026",
+        "startDate": "2026-02-10",
+        "endDate": "2026-02-21",
+        "totalStoryPoints": 48,
+        "completedStoryPoints": 24,
+        "generatedAt": "2026-02-19T22:30:00Z"
+    },
+    "issues": [
+        {
+            "key": "PROJ-101",
+            "summary": "User login flow",
+            "type": "Story",
+            "status": "Done",
+            "assignee": "Alice",
+            "storyPoints": 5,
+            "labels": [
+                "EDD_20260213",
+                "RQA_20260213",
+                "EQA_20260215",
+                "SQA_20260214",
+                "QAR_20260215",
+                "QAC_20260216"
+            ]
+        },
+        {
+            "key": "PROJ-102",
+            "summary": "Password reset email",
+            "type": "Story",
+            "status": "QA Review",
+            "assignee": "Bob",
+            "storyPoints": 3,
+            "labels": [
+                "EDD_20260215",
+                "RQA_20260215",
+                "EQA_20260217",
+                "SQA_20260216",
+                "QAR_20260218"
+            ]
+        },
+        {
+            "key": "PROJ-103",
+            "summary": "Profile page UI",
+            "type": "Story",
+            "status": "In QA",
+            "assignee": "Alice",
+            "storyPoints": 8,
+            "labels": [
+                "EDD_20260216",
+                "RQA_20260217",
+                "EQA_20260219",
+                "SQA_20260218"
+            ]
+        },
+        {
+            "key": "PROJ-104",
+            "summary": "API rate limiting",
+            "type": "Story",
+            "status": "Ready for QA",
+            "assignee": "Carol",
+            "storyPoints": 5,
+            "labels": [
+                "EDD_20260218",
+                "RQA_20260219",
+                "EQA_20260221"
+            ]
+        },
+        {
+            "key": "PROJ-105",
+            "summary": "Search autocomplete",
+            "type": "Story",
+            "status": "In Progress",
+            "assignee": "Dave",
+            "storyPoints": 8,
+            "labels": [
+                "EDD_20260219"
+            ]
+        },
+        {
+            "key": "PROJ-106",
+            "summary": "Notification centre",
+            "type": "Story",
+            "status": "In Progress",
+            "assignee": "Eve",
+            "storyPoints": 5,
+            "labels": [
+                "EDD_20260220"
+            ]
+        },
+        {
+            "key": "PROJ-107",
+            "summary": "Fix dark mode flicker",
+            "type": "Bug",
+            "status": "Done",
+            "assignee": "Bob",
+            "storyPoints": 2,
+            "labels": [
+                "EDD_20260211",
+                "RQA_20260211",
+                "EQA_20260213",
+                "SQA_20260212",
+                "QAR_20260212",
+                "QAC_20260213"
+            ]
+        },
+        {
+            "key": "PROJ-108",
+            "summary": "Export to CSV",
+            "type": "Story",
+            "status": "Ready for QA",
+            "assignee": "Carol",
+            "storyPoints": 3,
+            "labels": [
+                "EDD_20260218",
+                "RQA_20260219",
+                "EQA_20260221",
+                "QA_BLOCKED_20260219"
+            ]
+        },
+        {
+            "key": "PROJ-109",
+            "summary": "Dashboard analytics v2",
+            "type": "Story",
+            "status": "To Do",
+            "assignee": "Frank",
+            "storyPoints": 5,
+            "labels": []
+        },
+        {
+            "key": "PROJ-110",
+            "summary": "Onboarding wizard",
+            "type": "Story",
+            "status": "To Do",
+            "assignee": "Grace",
+            "storyPoints": 4,
+            "labels": []
+        }
+    ]
+}

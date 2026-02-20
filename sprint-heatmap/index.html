@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<!-- Sprint Heatmap — works as a local file (file://) or served via HTTP.
+     When opened locally, click "Load Sample Data" — data is embedded inline.
+     When served, the Postman Flow writes sprint_snapshot_YYYYMMDD.json for live data. -->
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA Sprint Heatmap</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0e1117;
+      --surface: #161b27;
+      --card: #1e2638;
+      --border: #2d3651;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --accent: #6366f1;
+
+      /* QA stage colours */
+      --col-none: #2d3651;
+      --col-edd: #1d4ed8;
+      --col-rqa: #d97706;
+      --col-eqa: #0891b2;
+      --col-sqa: #7c3aed;
+      --col-qar: #0f766e;
+      --col-qac: #15803d;
+      --col-blocked: #dc2626;
+      --col-overdue: #ea580c;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    /* ── Header ─────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #06b6d4);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: .8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: .8rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #4f46e5;
+      color: #fff;
+    }
+
+    /* ── Stats Bar ──────────────────────────── */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      transition: border-color .2s;
+    }
+
+    .stat-card:hover {
+      border-color: var(--accent);
+    }
+
+    .stat-label {
+      font-size: .7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .stat-sub {
+      font-size: .72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Velocity bar */
+    .velocity-bar {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .velocity-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #6366f1, #06b6d4);
+      transition: width .6s ease;
+    }
+
+    /* ── Legend ─────────────────────────────── */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: .75rem;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    /* ── Filter Bar ─────────────────────────── */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .filter-btn {
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: .75rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .filter-btn.active,
+    .filter-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(99, 102, 241, .1);
+    }
+
+    /* ── Heatmap Grid ───────────────────────── */
+    .grid-wrapper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .heatmap-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 900px;
+    }
+
+    /* Header row */
+    .heatmap-table thead th {
+      padding: 12px 14px;
+      text-align: center;
+      font-size: .72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      white-space: nowrap;
+    }
+
+    .heatmap-table thead th:first-child {
+      text-align: left;
+      width: 180px;
+    }
+
+    /* Body rows */
+    .heatmap-table tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .15s;
+    }
+
+    .heatmap-table tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    .heatmap-table tbody tr:hover {
+      background: rgba(99, 102, 241, .05);
+    }
+
+    .issue-cell {
+      padding: 12px 14px;
+      min-width: 180px;
+    }
+
+    .issue-key {
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--accent);
+      font-family: monospace;
+    }
+
+    .issue-summary {
+      font-size: .78rem;
+      color: var(--muted);
+      margin-top: 2px;
+      max-width: 160px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .issue-meta {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: .65rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .badge-story {
+      background: rgba(99, 102, 241, .2);
+      color: #818cf8;
+    }
+
+    .badge-support {
+      background: rgba(16, 185, 129, .2);
+      color: #6ee7b7;
+    }
+
+    .badge-bug {
+      background: rgba(220, 38, 38, .2);
+      color: #f87171;
+    }
+
+    .badge-test-plan {
+      background: rgba(245, 158, 11, .2);
+      color: #fcd34d;
+    }
+
+    .badge-test-case {
+      background: rgba(8, 145, 178, .2);
+      color: #67e8f9;
+    }
+
+    .badge-test-exec {
+      background: rgba(124, 58, 237, .2);
+      color: #c4b5fd;
+    }
+
+    .sp-badge {
+      font-size: .68rem;
+      color: var(--muted);
+    }
+
+    /* Delta badge (days vs EDD) */
+    .delta-badge {
+      display: inline-block;
+      font-size: .62rem;
+      font-weight: 700;
+      margin-top: 3px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      letter-spacing: .02em;
+    }
+
+    .delta-late {
+      background: rgba(220, 38, 38, .25);
+      color: #f87171;
+    }
+
+    .delta-early {
+      background: rgba(21, 128, 61, .25);
+      color: #86efac;
+    }
+
+    .delta-on {
+      background: rgba(99, 102, 241, .2);
+      color: #a5b4fc;
+    }
+
+    /* Stage cells */
+    .stage-cell {
+      padding: 8px 6px;
+      text-align: center;
+      position: relative;
+    }
+
+    .stage-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: .7rem;
+      font-weight: 600;
+      cursor: default;
+      transition: transform .2s, box-shadow .2s;
+      white-space: nowrap;
+      min-width: 80px;
+    }
+
+    .stage-chip:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+      z-index: 10;
+    }
+
+    /* chip colour classes */
+    .chip-none {
+      background: var(--col-none);
+      color: var(--muted);
+    }
+
+    .chip-edd {
+      background: rgba(29, 78, 216, .3);
+      color: #93c5fd;
+      border: 1px solid var(--col-edd);
+    }
+
+    .chip-rqa {
+      background: rgba(217, 119, 6, .3);
+      color: #fcd34d;
+      border: 1px solid var(--col-rqa);
+    }
+
+    .chip-eqa {
+      background: rgba(8, 145, 178, .3);
+      color: #67e8f9;
+      border: 1px solid var(--col-eqa);
+    }
+
+    .chip-sqa {
+      background: rgba(124, 58, 237, .3);
+      color: #c4b5fd;
+      border: 1px solid var(--col-sqa);
+    }
+
+    .chip-qar {
+      background: rgba(15, 118, 110, .3);
+      color: #6ee7b7;
+      border: 1px solid var(--col-qar);
+    }
+
+    .chip-qac {
+      background: rgba(21, 128, 61, .3);
+      color: #86efac;
+      border: 1px solid var(--col-qac);
+    }
+
+    .chip-blocked {
+      background: rgba(220, 38, 38, .3);
+      color: #fca5a5;
+      border: 1px solid var(--col-blocked);
+    }
+
+    .chip-overdue {
+      background: rgba(234, 88, 12, .3);
+      color: #fdba74;
+      border: 1px solid var(--col-overdue);
+    }
+
+    /* Tooltip */
+    .stage-chip[data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: .7rem;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+      z-index: 100;
+    }
+
+    .stage-chip[data-tooltip]:hover::after {
+      opacity: 1;
+    }
+
+    /* ── Days countdown ─────────────────────── */
+    .days-ring {
+      width: 56px;
+      height: 56px;
+      position: relative;
+      margin: 0 auto;
+    }
+
+    .days-ring svg {
+      transform: rotate(-90deg);
+    }
+
+    .days-ring .ring-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .85rem;
+      font-weight: 700;
+    }
+
+    /* ── Scrollable wrapper ─────────────────── */
+    .scroll-x {
+      overflow-x: auto;
+    }
+
+    /* ── Sprint Timeline ─────────────────────── */
+    .sprint-timeline {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .sprint-timeline-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sprint-timeline-title {
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .sprint-date-pills {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: .75rem;
+      flex-wrap: wrap;
+    }
+
+    .date-pill {
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--card);
+      white-space: nowrap;
+    }
+
+    .date-pill-accent {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .sprint-days-info {
+      font-size: .72rem;
+      color: var(--muted);
+    }
+
+    /* Progress track */
+    .sprint-track-wrap {
+      position: relative;
+      height: 28px;
+      display: flex;
+      align-items: center;
+    }
+
+    .sprint-track {
+      flex: 1;
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      position: relative;
+      overflow: visible;
+    }
+
+    .sprint-track-done {
+      height: 100%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #6366f1, #06b6d4);
+      transition: width .6s ease;
+    }
+
+    .sprint-today-marker {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, .25);
+      cursor: default;
+    }
+
+    .sprint-today-marker::after {
+      content: 'Today';
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: .62rem;
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .sprint-track-label-left,
+    .sprint-track-label-right {
+      font-size: .7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .sprint-track-label-left {
+      margin-right: 10px;
+    }
+
+    .sprint-track-label-right {
+      margin-left: 10px;
+    }
+
+    /* ── Generated timestamp ─────────────────── */
+    .footer-bar {
+      margin-top: 16px;
+      font-size: .7rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* Animated fade-in */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .row-anim {
+      animation: fadeUp .3s ease both;
+    }
+
+    /* ── At-Risk Panel ───────────────────────── */
+    .at-risk-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .at-risk-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .at-risk-title {
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .at-risk-summary-chip {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: .72rem;
+      font-weight: 600;
+      background: rgba(220, 38, 38, .15);
+      color: #f87171;
+      border: 1px solid rgba(220, 38, 38, .3);
+    }
+
+    .at-risk-summary-chip.chip-ok {
+      background: rgba(21, 128, 61, .15);
+      color: #86efac;
+      border-color: rgba(21, 128, 61, .3);
+    }
+
+    .at-risk-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+    }
+
+    .risk-card {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 12px 14px;
+      border-left: 3px solid transparent;
+      animation: fadeUp .3s ease both;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .risk-card-high {
+      border-left-color: #ef4444;
+    }
+
+    .risk-card-medium {
+      border-left-color: #f97316;
+    }
+
+    .risk-card-low {
+      border-left-color: #eab308;
+    }
+
+    .risk-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .risk-card-key {
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .risk-card-summary {
+      font-size: .78rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 160px;
+    }
+
+    .risk-level-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: .65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .risk-high {
+      background: rgba(220, 38, 38, .25);
+      color: #f87171;
+    }
+
+    .risk-medium {
+      background: rgba(249, 115, 22, .25);
+      color: #fdba74;
+    }
+
+    .risk-low {
+      background: rgba(234, 179, 8, .25);
+      color: #fde047;
+    }
+
+    .risk-card-meta {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .risk-stage-pill {
+      font-size: .65rem;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: var(--border);
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+
+    .risk-days-pill {
+      font-size: .65rem;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, .15);
+      color: #a5b4fc;
+      font-weight: 600;
+    }
+
+    .risk-reasons {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .risk-reason-tag {
+      font-size: .62rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, .05);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .risk-reason-tag.reason-blocked {
+      background: rgba(220, 38, 38, .15);
+      color: #fca5a5;
+      border-color: rgba(220, 38, 38, .3);
+    }
+
+    .risk-reason-tag.reason-overdue {
+      background: rgba(234, 88, 12, .15);
+      color: #fdba74;
+      border-color: rgba(234, 88, 12, .3);
+    }
+
+    .risk-reason-tag.reason-noedd {
+      background: rgba(100, 116, 139, .15);
+      color: #94a3b8;
+      border-color: rgba(100, 116, 139, .3);
+    }
+
+    .risk-zero-state {
+      text-align: center;
+      padding: 12px 0 4px;
+      font-size: .82rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">
+      <h1>🧪 QA Sprint Heatmap</h1>
+      <p id="sprintLabel">Loading sprint data…</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="loadSampleBtn">Load Sample Data</button>
+      <button class="btn btn-primary" id="refreshBtn">⟳ Refresh</button>
+    </div>
+  </header>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card">
+      <div class="stat-label">Total Items</div>
+      <div class="stat-value" id="statTotal">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">User Stories</div>
+      <div class="stat-value" id="statStories">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">SP Done / Total</div>
+      <div class="stat-value" id="statSP">—</div>
+      <div class="velocity-bar">
+        <div class="velocity-fill" id="velocityFill" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Velocity</div>
+      <div class="stat-value" id="statVelocity">—</div>
+      <div class="stat-sub" id="statVelocitySub"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Days Left</div>
+      <div class="stat-value" id="statDays">—</div>
+      <div class="stat-sub" id="statDaysSub"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Remaining</div>
+      <div class="stat-value" id="statRemaining">—</div>
+      <div class="stat-sub" id="statRemainingSub"></div>
+    </div>
+  </div>
+
+  <!-- Sprint Timeline -->
+  <div class="sprint-timeline" id="sprintTimeline">
+    <div class="sprint-timeline-header">
+      <span class="sprint-timeline-title">⏱ Sprint Timeline</span>
+      <div class="sprint-date-pills">
+        <span class="date-pill" id="tlStart">Start: —</span>
+        <span class="date-pill date-pill-accent" id="tlToday">Today: —</span>
+        <span class="date-pill" id="tlEnd">End: —</span>
+      </div>
+      <div class="sprint-days-info" id="tlDaysInfo">— / — days elapsed</div>
+    </div>
+    <div class="sprint-track-wrap">
+      <span class="sprint-track-label-left" id="tlLabelLeft">Day 0</span>
+      <div class="sprint-track">
+        <div class="sprint-track-done" id="tlFill" style="width:0%"></div>
+        <div class="sprint-today-marker" id="tlMarker" style="left:0%"></div>
+      </div>
+      <span class="sprint-track-label-right" id="tlLabelRight">Day —</span>
+    </div>
+  </div>
+
+  <!-- At-Risk Panel -->
+  <div class="at-risk-panel" id="atRiskPanel">
+    <div class="at-risk-header">
+      <span class="at-risk-title">⚠️ At-Risk Items</span>
+      <span class="at-risk-summary-chip" id="atRiskChip">—</span>
+    </div>
+    <div class="at-risk-cards" id="atRiskCards"></div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <span style="font-size:.75rem;color:var(--muted);margin-right:4px;font-weight:600;">QA Stages:</span>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-none)"></div>Not started
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-edd)"></div>EDD set
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-rqa)"></div>Ready for QA
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-eqa)"></div>Expected QA
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-sqa)"></div>QA In Progress
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-qar)"></div>QA Review
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-qac)"></div>QA Closed ✓
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-blocked)"></div>Blocked
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--col-overdue)"></div>Overdue
+    </div>
+  </div>
+
+  <!-- Filter Bar: Stage -->
+  <div class="filter-bar" id="filterBar">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="qac">✅ Closed</button>
+    <button class="filter-btn" data-filter="qar">🟣 In Review</button>
+    <button class="filter-btn" data-filter="sqa">🔵 In QA</button>
+    <button class="filter-btn" data-filter="rqa">🟡 Ready for QA</button>
+    <button class="filter-btn" data-filter="edd">📅 EDD Only</button>
+    <button class="filter-btn" data-filter="blocked">❌ Blocked</button>
+    <button class="filter-btn" data-filter="none">⬜ Not Started</button>
+    <button class="filter-btn" data-filter="atrisk" style="border-color:rgba(239,68,68,.4);color:#f87171">⚠️
+      At-Risk</button>
+  </div>
+  <!-- Filter Bar: Type -->
+  <div class="filter-bar" id="typeBar" style="margin-bottom:16px">
+    <span style="font-size:.72rem;color:var(--muted);align-self:center;margin-right:2px">Type:</span>
+    <button class="filter-btn active" data-type="all">All Types</button>
+    <button class="filter-btn" data-type="Story">📘 Story</button>
+    <button class="filter-btn" data-type="Support">🟢 Support</button>
+    <button class="filter-btn" data-type="Bug">🐛 Bug</button>
+    <button class="filter-btn" data-type="Test Plan">📋 Test Plan</button>
+    <button class="filter-btn" data-type="Test">🧪 Test Case</button>
+    <button class="filter-btn" data-type="Test Execution">▶ Test Exec</button>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="grid-wrapper">
+    <div class="scroll-x">
+      <table class="heatmap-table" id="heatmapTable">
+        <thead>
+          <tr>
+            <th>Issue</th>
+            <th>EDD</th>
+            <th>RQA</th>
+            <th>EQA</th>
+            <th>SQA</th>
+            <th>QAR</th>
+            <th>QAC</th>
+          </tr>
+        </thead>
+        <tbody id="heatmapBody">
+          <tr>
+            <td colspan="7" style="text-align:center;padding:40px;color:var(--muted)">
+              Click <strong>Load Sample Data</strong> or point the JS to your Postman-generated snapshot JSON.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer-bar" id="footerBar"></div>
+
+  <script>
+    // ─── State ──────────────────────────────────────────────────────
+    let allIssues = [];
+    let activeFilter = 'all';
+    let activeTypeFilter = 'all';
+
+    // ─── Helpers ────────────────────────────────────────────────────
+    const getLabel = (labels, prefix) => labels.find(l => l.startsWith(prefix)) || null;
+
+    const formatLabelDate = raw => {
+      if (!raw) return null;
+      const d = raw.replace(/^[A-Z_]+_/, ''); // strip prefix
+      if (d.length !== 8) return d;
+      return `${d.substring(0, 4)}-${d.substring(4, 6)}-${d.substring(6, 8)}`;
+    };
+
+    const isOverdue = (labelDate, refDate) => {
+      if (!labelDate) return false;
+      const d = labelDate.replace(/^[A-Z_]+_/, '');
+      const parsed = new Date(`${d.substring(0, 4)}-${d.substring(4, 6)}-${d.substring(6, 8)}`);
+      return parsed < refDate;
+    };
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const daysLeft = (endDateStr) => {
+      if (!endDateStr) return null;
+      const end = new Date(endDateStr);
+      const diff = Math.ceil((end - today) / 86400000);
+      return diff;
+    };
+
+    // Determine display stage of issue for filter
+    const getStage = labels => {
+      if (labels.some(l => l.startsWith('QAC_'))) return 'qac';
+      if (labels.some(l => l.startsWith('QA_BLOCKED'))) return 'blocked';
+      if (labels.some(l => l.startsWith('QAR_'))) return 'qar';
+      if (labels.some(l => l.startsWith('SQA_'))) return 'sqa';
+      if (labels.some(l => l.startsWith('RQA_'))) return 'rqa';
+      if (labels.some(l => l.startsWith('EDD_'))) return 'edd';
+      return 'none';
+    };
+
+    // ─── Parse label date to JS Date ────────────────────────────────
+    const parseLabelDate = raw => {
+      if (!raw) return null;
+      const d = raw.replace(/^[A-Z_]+_/, '');
+      if (d.length !== 8) return null;
+      return new Date(`${d.substring(0, 4)}-${d.substring(4, 6)}-${d.substring(6, 8)}`);
+    };
+
+    // ─── EDD delta badge ─────────────────────────────────────────────
+    // Returns HTML string for a +N / -N badge. Only shown when the stage
+    // date is actually set (labelRaw present) and EDD is known.
+    const deltaBadge = (labelRaw, eddLabel) => {
+      if (!labelRaw || !eddLabel) return '';
+      const stageDate = parseLabelDate(labelRaw);
+      const eddDate = parseLabelDate(eddLabel);
+      if (!stageDate || !eddDate) return '';
+      const days = Math.round((stageDate - eddDate) / 86400000);
+      if (days === 0) return `<span class="delta-badge delta-on">on time</span>`;
+      if (days > 0) return `<span class="delta-badge delta-late">+${days}d</span>`;
+      return `<span class="delta-badge delta-early">${days}d</span>`;
+    };
+
+    // ─── Issue type → badge CSS class ───────────────────────────────
+    const typeBadgeClass = t => {
+      const m = {
+        'Story': 'badge-story',
+        'Support': 'badge-support',
+        'Bug': 'badge-bug',
+        'Test Plan': 'badge-test-plan',
+        'Test': 'badge-test-case',
+        'Test Execution': 'badge-test-exec',
+      };
+      return m[t] || 'badge-story';
+    };
+
+    // ─── Chip builder ───────────────────────────────────────────────
+    // eddLabel is optional — when provided, a delta badge is appended.
+    const chip = (labelRaw, prefix, cls, eddLabel = null, emptyLabel = '—') => {
+      if (!labelRaw) return `<span class="stage-chip chip-none">${emptyLabel}</span>`;
+      const dateStr = formatLabelDate(labelRaw);
+      let chipCls = cls;
+
+      // Overdue override (EQA or RQA past today and not yet closed)
+      if ((prefix === 'EQA_' || prefix === 'RQA_') && !labelRaw.includes('QAC')) {
+        const raw = labelRaw.replace(/^[A-Z_]+_/, '');
+        const dt = new Date(`${raw.substring(0, 4)}-${raw.substring(4, 6)}-${raw.substring(6, 8)}`);
+        if (dt < today) chipCls = 'chip-overdue';
+      }
+
+      // Blocked override
+      if (labelRaw.startsWith('QA_BLOCKED')) chipCls = 'chip-blocked';
+
+      const badge = deltaBadge(labelRaw, eddLabel);
+      return `<span class="stage-chip ${chipCls}" data-tooltip="${labelRaw}">${dateStr}</span>${badge ? `<br>${badge}` : ''}`;
+    };
+
+    // ─── Render ─────────────────────────────────────────────────────
+    function renderTable(issues) {
+      const tbody = document.getElementById('heatmapBody');
+      tbody.innerHTML = '';
+
+      let filtered;
+      if (activeFilter === 'all') {
+        filtered = issues;
+      } else if (activeFilter === 'atrisk') {
+        filtered = issues.filter(i => atRiskKeys.has(i.key));
+      } else {
+        filtered = issues.filter(i => getStage(i.labels) === activeFilter);
+      }
+
+      if (activeTypeFilter !== 'all') {
+        filtered = filtered.filter(i => i.type === activeTypeFilter);
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">No items match this filter.</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((issue, idx) => {
+        const labels = issue.labels || [];
+        const eddL = getLabel(labels, 'EDD_');
+        const rqaL = getLabel(labels, 'RQA_');
+        const eqaL = getLabel(labels, 'EQA_');
+        const sqaL = getLabel(labels, 'SQA_');
+        const qarL = getLabel(labels, 'QAR_');
+        const qacL = getLabel(labels, 'QAC_');
+        const blkL = getLabel(labels, 'QA_BLOCKED');
+
+        const tr = document.createElement('tr');
+        tr.classList.add('row-anim');
+        tr.style.animationDelay = `${idx * 30}ms`;
+
+        tr.innerHTML = `
+      <td class="issue-cell">
+        <div class="issue-key">${issue.key}</div>
+        <div class="issue-summary" title="${issue.summary}">${issue.summary}</div>
+        <div class="issue-meta">
+          <span class="badge ${typeBadgeClass(issue.type)}">${issue.type}</span>
+          <span class="sp-badge">${issue.storyPoints ?? 0} SP</span>
+        </div>
+      </td>
+      <td class="stage-cell">${chip(eddL, 'EDD_', 'chip-edd')}</td>
+      <td class="stage-cell">${chip(rqaL, 'RQA_', 'chip-rqa', eddL)}</td>
+      <td class="stage-cell">${chip(eqaL, 'EQA_', 'chip-eqa', eddL)}</td>
+      <td class="stage-cell">${chip(sqaL, 'SQA_', 'chip-sqa', eddL)}</td>
+      <td class="stage-cell">${chip(qarL, 'QAR_', 'chip-qar', eddL)}</td>
+      <td class="stage-cell">${blkL ? chip(blkL, 'QA_BLOCKED', 'chip-blocked', eddL) : chip(qacL, 'QAC_', 'chip-qac', eddL)}</td>
+    `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ─── Stats ──────────────────────────────────────────────────────
+    function renderStats(data) {
+      const issues = data.issues || [];
+      const sprint = data.sprint || {};
+
+      const totalItems = issues.length;
+      const stories = issues.filter(i => ['Story', 'Support'].includes(i.type)).length;
+      const totalSP = issues.reduce((s, i) => s + (i.storyPoints || 0), 0);
+      const doneSP = sprint.completedStoryPoints || issues
+        .filter(i => i.status === 'Done')
+        .reduce((s, i) => s + (i.storyPoints || 0), 0);
+      const doneItems = issues.filter(i => i.status === 'Done').length;
+      const velocity = totalSP > 0 ? Math.round((doneSP / totalSP) * 100) : 0;
+      const remainItems = totalItems - doneItems;
+      const remainSP = totalSP - doneSP;
+      const dl = daysLeft(sprint.endDate);
+
+      document.getElementById('sprintLabel').textContent = sprint.name || 'Sprint';
+      document.getElementById('statTotal').textContent = totalItems;
+      document.getElementById('statStories').textContent = stories;
+      document.getElementById('statSP').textContent = `${doneSP} / ${totalSP}`;
+      document.getElementById('statVelocity').textContent = `${velocity}%`;
+      document.getElementById('statVelocitySub').textContent = `${doneSP} SP completed`;
+      document.getElementById('velocityFill').style.width = `${velocity}%`;
+      document.getElementById('statDays').textContent = dl !== null ? dl : '?';
+      document.getElementById('statDaysSub').textContent = sprint.endDate ? `Ends ${sprint.endDate}` : '';
+      document.getElementById('statRemaining').textContent = remainItems;
+      document.getElementById('statRemainingSub').textContent = `${remainSP} SP left`;
+      document.getElementById('footerBar').textContent =
+        `Generated: ${data.sprint?.generatedAt || new Date().toISOString()} · Auto-refreshes every 60s`;
+
+      // ── Sprint Timeline ─────────────────────────────────────────
+      if (sprint.startDate && sprint.endDate) {
+        const start = new Date(sprint.startDate);
+        const end = new Date(sprint.endDate);
+        const totalDays = Math.round((end - start) / 86400000);
+        const elapsed = Math.max(0, Math.min(totalDays, Math.round((today - start) / 86400000)));
+        const pct = totalDays > 0 ? Math.round((elapsed / totalDays) * 100) : 0;
+        const daysLeftN = Math.max(0, totalDays - elapsed);
+
+        // Format: "Feb 10"
+        const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+        document.getElementById('tlStart').textContent = `Start: ${fmt(start)}`;
+        document.getElementById('tlToday').textContent = `Today: ${fmt(today)}`;
+        document.getElementById('tlEnd').textContent = `End: ${fmt(end)}`;
+        document.getElementById('tlDaysInfo').textContent = `Day ${elapsed} of ${totalDays} · ${daysLeftN} day${daysLeftN !== 1 ? 's' : ''} left`;
+        document.getElementById('tlLabelLeft').textContent = `Day 0`;
+        document.getElementById('tlLabelRight').textContent = `Day ${totalDays}`;
+        document.getElementById('tlFill').style.width = `${pct}%`;
+        document.getElementById('tlMarker').style.left = `${pct}%`;
+      }
+    }
+
+
+    // ─── Embedded sample data (works with file:// — no server needed) ────────
+    // Sprint ends 2026-02-21 (tomorrow from today 2026-02-20).
+    // Several items are deliberately at-risk to showcase the panel.
+    const EMBEDDED_DATA = {
+      "sprint": { "id": 42, "name": "Sprint 7 — Feb 10–21 2026", "startDate": "2026-02-10", "endDate": "2026-02-21", "totalStoryPoints": 77, "completedStoryPoints": 24, "generatedAt": "2026-02-20T19:17:00Z" },
+      "issues": [
+        // ─── Done / healthy ───────────────────────────────────────────────────
+        { "key": "PROJ-101", "summary": "User login flow", "type": "Story", "status": "Done", "assignee": "Alice", "storyPoints": 5, "labels": ["EDD_20260213", "RQA_20260213", "EQA_20260215", "SQA_20260214", "QAR_20260215", "QAC_20260216"] },
+        { "key": "PROJ-107", "summary": "Fix dark mode flicker", "type": "Bug", "status": "Done", "assignee": "Bob", "storyPoints": 2, "labels": ["EDD_20260211", "RQA_20260211", "EQA_20260213", "SQA_20260212", "QAR_20260212", "QAC_20260213"] },
+        { "key": "PROJ-112", "summary": "Legacy API migration assist", "type": "Support", "status": "Done", "assignee": "Dave", "storyPoints": 2, "labels": ["EDD_20260212", "RQA_20260212", "EQA_20260214", "SQA_20260213", "QAR_20260213", "QAC_20260214"] },
+        { "key": "TC-01", "summary": "Login with valid credentials", "type": "Test", "status": "Done", "assignee": "Alice", "storyPoints": 0, "labels": ["EDD_20260213", "RQA_20260213", "SQA_20260214", "QAR_20260214", "QAC_20260215"] },
+        { "key": "TC-02", "summary": "Password reset — happy path", "type": "Test", "status": "Done", "assignee": "Bob", "storyPoints": 0, "labels": ["EDD_20260215", "RQA_20260215", "SQA_20260216", "QAR_20260216", "QAC_20260217"] },
+        { "key": "TE-02", "summary": "Login Suite — Automated Run", "type": "Test Execution", "status": "Done", "assignee": "CI", "storyPoints": 0, "labels": ["EDD_20260214", "RQA_20260214", "SQA_20260214", "QAR_20260215", "QAC_20260215"] },
+        // ─── In QA / late stages — close to done ─────────────────────────────
+        { "key": "PROJ-102", "summary": "Password reset email", "type": "Story", "status": "QA Review", "assignee": "Bob", "storyPoints": 3, "labels": ["EDD_20260215", "RQA_20260215", "EQA_20260217", "SQA_20260216", "QAR_20260220"] },
+        { "key": "PROJ-111", "summary": "3rd-party payment gateway", "type": "Support", "status": "In QA", "assignee": "Alice", "storyPoints": 3, "labels": ["EDD_20260215", "RQA_20260215", "EQA_20260217", "SQA_20260218"] },
+        { "key": "TP-01", "summary": "Login & Auth — Sprint 7 Test Plan", "type": "Test Plan", "status": "In QA", "assignee": "Alice", "storyPoints": 0, "labels": ["EDD_20260215", "RQA_20260215", "SQA_20260216", "QAR_20260220"] },
+        // ─── 🔴 HIGH RISK — Blocked ───────────────────────────────────────────
+        { "key": "PROJ-108", "summary": "Export to CSV", "type": "Story", "status": "Blocked", "assignee": "Carol", "storyPoints": 3, "labels": ["EDD_20260218", "RQA_20260219", "QA_BLOCKED_20260219"] },
+        // ─── 🔴 HIGH RISK — No EDD, sprint ends tomorrow ─────────────────────
+        { "key": "PROJ-109", "summary": "Dashboard analytics v2", "type": "Story", "status": "To Do", "assignee": "Frank", "storyPoints": 5, "labels": [] },
+        { "key": "PROJ-110", "summary": "Onboarding wizard", "type": "Story", "status": "To Do", "assignee": "Grace", "storyPoints": 4, "labels": [] },
+        // ─── 🟠 MEDIUM RISK — EDD overdue, still only at RQA ────────────────
+        { "key": "PROJ-103", "summary": "Profile page UI", "type": "Story", "status": "In QA", "assignee": "Alice", "storyPoints": 8, "labels": ["EDD_20260216", "RQA_20260217", "EQA_20260218", "SQA_20260219"] },
+        { "key": "PROJ-104", "summary": "API rate limiting", "type": "Story", "status": "Ready for QA", "assignee": "Carol", "storyPoints": 5, "labels": ["EDD_20260218", "RQA_20260220"] },
+        // ─── 🟠 MEDIUM RISK — EDD overdue, only EDD set ─────────────────────
+        { "key": "PROJ-105", "summary": "Search autocomplete", "type": "Story", "status": "In Progress", "assignee": "Dave", "storyPoints": 8, "labels": ["EDD_20260218"] },
+        // ─── 🟡 LOW RISK — RQA stage, sprint ends in 1 day ──────────────────
+        { "key": "PROJ-106", "summary": "Notification centre", "type": "Story", "status": "In Progress", "assignee": "Eve", "storyPoints": 5, "labels": ["EDD_20260220", "RQA_20260220"] },
+        // ─── Tests / execs still in progress ─────────────────────────────────
+        { "key": "TP-02", "summary": "Profile & Account — Sprint 7 Test Plan", "type": "Test Plan", "status": "Ready for QA", "assignee": "Bob", "storyPoints": 0, "labels": ["EDD_20260219", "RQA_20260220"] },
+        { "key": "TC-03", "summary": "Profile picture upload", "type": "Test", "status": "In QA", "assignee": "Alice", "storyPoints": 0, "labels": ["EDD_20260217", "RQA_20260218", "SQA_20260219"] },
+        { "key": "TE-01", "summary": "Sprint 7 Regression Execution", "type": "Test Execution", "status": "In QA", "assignee": "Alice", "storyPoints": 0, "labels": ["EDD_20260219", "RQA_20260219", "SQA_20260220"] }
+      ]
+    };
+
+    // ─── Risk engine ─────────────────────────────────────────────────
+    // Returns { score, level, reasons } for a single issue.
+    // level: 'high' | 'medium' | 'low' | null (no risk)
+    function calcRisk(issue, sprint) {
+      const labels = issue.labels || [];
+      const stage = getStage(labels);
+      const eddL = getLabel(labels, 'EDD_');
+      const eddDate = parseLabelDate(eddL);
+      const sprintEnd = sprint.endDate ? new Date(sprint.endDate) : null;
+      const daysToEnd = sprintEnd ? Math.ceil((sprintEnd - today) / 86400000) : null;
+
+      let score = 0;
+      const reasons = [];
+
+      // Already closed — no risk
+      if (stage === 'qac') return { score: 0, level: null, reasons: [] };
+
+      // Blocked (+3)
+      if (labels.some(l => l.startsWith('QA_BLOCKED'))) {
+        score += 3;
+        reasons.push({ label: 'Blocked', cls: 'reason-blocked' });
+      }
+
+      // No EDD at all and sprint ending soon (+3)
+      if (!eddL && daysToEnd !== null && daysToEnd <= 3) {
+        score += 3;
+        reasons.push({ label: 'No EDD set', cls: 'reason-noedd' });
+      }
+
+      // EDD already past today and not closed (+2)
+      if (eddDate && eddDate < today) {
+        score += 2;
+        reasons.push({ label: 'EDD overdue', cls: 'reason-overdue' });
+      }
+
+      // Stage very early (none or edd only) with ≤5 days to end (+2)
+      if ((stage === 'none' || stage === 'edd') && daysToEnd !== null && daysToEnd <= 5) {
+        score += 2;
+        if (!reasons.find(r => r.label === 'No EDD set'))
+          reasons.push({ label: 'Stage too early', cls: '' });
+      }
+
+      // Stage rqa or edd with ≤3 days to end (+1)
+      if ((stage === 'rqa' || stage === 'edd') && daysToEnd !== null && daysToEnd <= 3) {
+        score += 1;
+        if (!reasons.find(r => r.label === 'Stage too early'))
+          reasons.push({ label: 'Stage too early', cls: '' });
+      }
+
+      // Has story points, stage < qar, sprint ends in ≤2 days (+1)
+      if ((issue.storyPoints || 0) > 0 && !['qar', 'qac'].includes(stage) && daysToEnd !== null && daysToEnd <= 2) {
+        score += 1;
+        reasons.push({ label: `${daysToEnd}d left`, cls: '' });
+      }
+
+      let level = null;
+      if (score >= 3) level = 'high';
+      else if (score >= 2) level = 'medium';
+      else if (score >= 1) level = 'low';
+
+      return { score, level, reasons };
+    }
+
+    // ─── Stage → human label ─────────────────────────────────────────
+    const STAGE_LABEL = {
+      none: 'Not Started', edd: 'EDD Only',
+      rqa: 'Ready for QA', eqa: 'Expected QA',
+      sqa: 'In QA', qar: 'QA Review',
+      qac: 'QA Closed', blocked: 'Blocked'
+    };
+
+    // ─── Render At-Risk Panel ────────────────────────────────────────
+    function renderAtRisk(issues, sprint) {
+      const chip = document.getElementById('atRiskChip');
+      const cards = document.getElementById('atRiskCards');
+      cards.innerHTML = '';
+
+      const riskItems = issues
+        .map(issue => ({ issue, ...calcRisk(issue, sprint) }))
+        .filter(r => r.level !== null)
+        .sort((a, b) => b.score - a.score);
+
+      if (!riskItems.length) {
+        chip.textContent = 'No items at risk 🎉';
+        chip.className = 'at-risk-summary-chip chip-ok';
+        cards.innerHTML = '<div class="risk-zero-state">All sprint items are on track — great work! 🎉</div>';
+        return;
+      }
+
+      const riskSP = riskItems.reduce((s, r) => s + (r.issue.storyPoints || 0), 0);
+      chip.textContent = `${riskItems.length} item${riskItems.length > 1 ? 's' : ''} at risk · ${riskSP} SP`;
+      chip.className = 'at-risk-summary-chip';
+
+      const levelMeta = {
+        high: { label: '🔴 High', cls: 'risk-high', cardCls: 'risk-card-high' },
+        medium: { label: '🟠 Medium', cls: 'risk-medium', cardCls: 'risk-card-medium' },
+        low: { label: '🟡 Low', cls: 'risk-low', cardCls: 'risk-card-low' },
+      };
+
+      const sprintEnd = sprint.endDate ? new Date(sprint.endDate) : null;
+      const daysToEnd = sprintEnd ? Math.ceil((sprintEnd - today) / 86400000) : null;
+
+      riskItems.forEach(({ issue, level, reasons }, idx) => {
+        const lm = levelMeta[level];
+        const stage = getStage(issue.labels || []);
+        const reasonHTML = reasons.map(r =>
+          `<span class="risk-reason-tag ${r.cls}">${r.label}</span>`
+        ).join('');
+
+        const card = document.createElement('div');
+        card.className = `risk-card ${lm.cardCls}`;
+        card.style.animationDelay = `${idx * 40}ms`;
+        card.innerHTML = `
+          <div class="risk-card-top">
+            <div>
+              <div class="risk-card-key">${issue.key}</div>
+              <div class="risk-card-summary" title="${issue.summary}">${issue.summary}</div>
+            </div>
+            <span class="risk-level-badge ${lm.cls}">${lm.label}</span>
+          </div>
+          <div class="risk-card-meta">
+            <span class="badge ${typeBadgeClass(issue.type)}">${issue.type}</span>
+            ${(issue.storyPoints || 0) > 0 ? `<span class="sp-badge">${issue.storyPoints} SP</span>` : ''}
+            <span class="risk-stage-pill">${STAGE_LABEL[stage] || stage}</span>
+            ${daysToEnd !== null ? `<span class="risk-days-pill">${daysToEnd <= 0 ? 'Sprint ended' : daysToEnd + 'd to end'}</span>` : ''}
+          </div>
+          ${reasonHTML ? `<div class="risk-reasons">${reasonHTML}</div>` : ''}
+        `;
+        cards.appendChild(card);
+      });
+    }
+
+    function loadInlineData(data) {
+      allIssues = data.issues || [];
+      renderStats(data);
+      renderTable(allIssues);
+      renderAtRisk(allIssues, data.sprint || {});
+    }
+
+    // ─── Load Data ──────────────────────────────────────────────────
+    async function loadData(url) {
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        loadInlineData(data);
+      } catch (e) {
+        // Fallback to embedded data (e.g. file:// CORS restriction)
+        loadInlineData(EMBEDDED_DATA);
+      }
+    }
+
+    // ─── Stage filter buttons ────────────────────────────────────────
+    // Special case: 'atrisk' filter computes risk and shows only at-risk keys
+    let atRiskKeys = new Set();
+
+    document.getElementById('filterBar').addEventListener('click', e => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn || !('filter' in btn.dataset)) return;
+      document.querySelectorAll('#filterBar .filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.filter;
+      renderTable(allIssues);
+    });
+
+    // ─── Type filter buttons ─────────────────────────────────────────
+    document.getElementById('typeBar').addEventListener('click', e => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn || !('type' in btn.dataset)) return;
+      document.querySelectorAll('#typeBar .filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTypeFilter = btn.dataset.type;
+      renderTable(allIssues);
+    });
+
+    // ─── Sample data ────────────────────────────────────────────────
+    document.getElementById('loadSampleBtn').addEventListener('click', () => {
+      loadInlineData(EMBEDDED_DATA);
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      loadData('data/sprint_snapshot_sample.json');
+    });
+
+    // ─── Auto-refresh every 60s ─────────────────────────────────────
+    setInterval(() => {
+      if (allIssues.length) loadData('data/sprint_snapshot_sample.json');
+    }, 60000);
+
+    // Re-export atRiskKeys after renderAtRisk so the table filter can use them
+    const _origRenderAtRisk = renderAtRisk;
+    renderAtRisk = function (issues, sprint) {
+      _origRenderAtRisk(issues, sprint);
+      atRiskKeys = new Set(
+        issues
+          .map(issue => ({ issue, ...calcRisk(issue, sprint) }))
+          .filter(r => r.level !== null)
+          .map(r => r.issue.key)
+      );
+    };
+
+    // ─── Auto-load on open (always works, even file://) ───────────────
+    loadInlineData(EMBEDDED_DATA);
+  </script>
+</body>
+
+</html>
