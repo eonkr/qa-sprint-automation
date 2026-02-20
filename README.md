@@ -30,7 +30,7 @@ qa-sprint-automation/
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### 1 — Set Environment Variables (Xray / Jira C#)
 
@@ -100,7 +100,7 @@ The reporter will automatically:
 
 ---
 
-## 🏷️ QA Label Schema
+## QA Label Schema
 
 | Label | Meaning | Set By |
 |---|---|---|
@@ -114,7 +114,7 @@ The reporter will automatically:
 
 ---
 
-## 📣 Slack Messages
+## Slack Messages
 
 **Daily digest** (run via Postman Flow at 08:00):
 - Total items, user stories, EDDs
@@ -127,7 +127,7 @@ The reporter will automatically:
 
 ---
 
-## 🧪 Newman (CLI) Test Run
+## Newman (CLI) Test Run
 
 ```bash
 npm install -g newman
@@ -139,7 +139,7 @@ newman run postman/QA_Sprint_Collection.postman_collection.json \
 
 ---
 
-## 📋 Postman Collection Requests
+## Postman Collection Requests
 
 | # | Name | Description |
 |---|---|---|
